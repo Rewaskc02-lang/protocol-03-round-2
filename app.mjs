@@ -8,6 +8,14 @@ const image = el('image');
 let mode = 'message';
 let lang = 'en';
 let latest;
+let previewUrl;
+function previewReceipt(file) {
+  const img = el('preview');
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = file ? URL.createObjectURL(file) : null;
+  img.hidden = !file;
+  if (file) img.src = previewUrl; else img.removeAttribute('src');
+}
 let workerPromise;
 let history = [];
 try {
@@ -19,11 +27,11 @@ try {
 
 const labels = {
   en: {
-    local:'On-device screening', headline:'Check before you act.', intro:'Take a second look at an unexpected message, a link, or a payment screenshot.',
+    local:'On-device screening', headline:'Look closer.', intro:'Screen a message, link or payment screenshot for signs of a scam.',
     finding:'Risk assessment', placeholder:'Run a check to see the warning signs and what to do next.',
     limits:'For awareness. Check payment in your own bank or UPI app before handing anything over.',
     history:'Recent checks', clear:'Clear history', privacy:'History saves only the type, risk level and time on this device.',
-    empty:'No checks yet.', run:'Check risk', example:'Try a sample', busy:'Reading the image on this device…',
+    empty:'No checks yet.', run:'Scan message', example:'Try a sample', busy:'Reading the image on this device…',
     invalid:'Enter an HTTP or HTTPS link with a hostname.', fileError:'Choose a PNG, JPEG or WebP image under 8 MB.',
     ocrError:'Image recognition could not load. Check your connection and retry.',
     next:'Verify through an official app or contact you already trust.',
@@ -46,6 +54,9 @@ const labels = {
   },
 };
 const tamilReasons = {
+  'Asks you to disclose a private code or password':'ரகசியக் குறியீடு அல்லது கடவுச்சொல்லைப் பகிருமாறு கேட்கிறது.',
+  'Asks for money before releasing a benefit':'பலனை வழங்கும் முன் பணம் கேட்கிறது.',
+  'Wording resembles unsolicited messages in the training examples':'பயிற்சி எடுத்துக்காட்டுகளில் உள்ள தேவையற்ற செய்திகளைப் போன்ற சொற்கள் உள்ளன.',
   'Mentions a credential or verification code':'ரகசியத் தகவல் அல்லது சரிபார்ப்புக் குறியீடு குறிப்பிடப்பட்டுள்ளது.',
   'Uses urgency or account-blocking language':'அவசரப்படுத்துகிறது அல்லது கணக்கு முடக்கப்படும் என்கிறது.',
   'Mentions a reward, refund, fee or deposit':'பரிசு, பணத்திருப்பம் அல்லது கட்டணம் குறிப்பிடப்பட்டுள்ளது.',
@@ -69,6 +80,7 @@ const tamilReasons = {
 function renderResult() {
   const box = el('result');
   box.replaceChildren();
+  document.querySelector('.finding').dataset.risk = latest?.level ?? 'idle';
   if (!latest) {
     box.textContent = labels[lang].placeholder;
     return;
@@ -111,6 +123,11 @@ function renderLabels() {
   for (const id of ['local','headline','intro','finding','limits','clear','privacy','run','example']) el(id).textContent = copy[id];
   el('history-title').textContent = copy.history;
   el('input-label').textContent = copy.inputs[mode];
+  el('nav-scan').textContent = lang === 'en' ? 'Scanner' : 'சோதனை';
+  el('nav-history').textContent = lang === 'en' ? 'History' : 'வரலாறு';
+  el('run').textContent = lang === 'en' ? {message:'Scan message',url:'Inspect link',receipt:'Read screenshot'}[mode] : copy.run;
+  input.placeholder = mode === 'url' ? 'https://example.org/…' : lang === 'en' ? 'Paste the SMS or chat message here…' : 'SMS அல்லது உரையாடல் செய்தியை இங்கே ஒட்டவும்…';
+  el('limits').textContent = mode === 'receipt' ? copy.limits : lang === 'en' ? 'A scan can miss a scam. Verify sensitive requests through a contact you already trust.' : 'சோதனையில் மோசடி தவறவிடப்படலாம். முக்கியக் கோரிக்கைகளை நம்பகமான தொடர்பு மூலம் சரிபார்க்கவும்.';
   el('language').textContent = lang === 'en' ? 'தமிழ்' : 'English';
   el('language').lang = lang === 'en' ? 'ta' : 'en';
   for (const button of modes) button.textContent = copy.modes[button.dataset.mode];
@@ -120,6 +137,7 @@ function renderLabels() {
 
 function setMode(next) {
   mode = next;
+  previewReceipt(null);
   const receipt = mode === 'receipt';
   input.value = '';
   image.value = '';
@@ -157,6 +175,7 @@ async function runCheck(file) {
         el('status').textContent = copy.fileError;
         return;
       }
+      previewReceipt(chosen);
       el('status').textContent = copy.busy;
       latest = await recognizeReceipt(chosen);
     } else {
@@ -166,6 +185,7 @@ async function runCheck(file) {
     history = [{mode:currentMode, level:latest.level, at:new Date().toISOString()}, ...history].slice(0, 12);
     renderResult();
     persist();
+    if (matchMedia('(max-width:740px)').matches) document.querySelector('.finding').scrollIntoView({block:'nearest'});
   } catch {
     latest = null;
     renderResult();
@@ -195,6 +215,12 @@ function sampleReceipt() {
 for (const button of modes) button.addEventListener('click', () => setMode(button.dataset.mode));
 el('language').addEventListener('click', () => { lang = lang === 'en' ? 'ta' : 'en'; renderLabels(); });
 el('clear').addEventListener('click', () => { history = []; persist(); });
+for (const control of [input, image]) control.addEventListener('input', () => {
+  latest = null;
+  el('status').textContent = '';
+  if (control === image) previewReceipt(null);
+  renderResult();
+});
 form.addEventListener('submit', event => { event.preventDefault(); void runCheck(); });
 el('example').addEventListener('click', async () => {
   if (mode === 'receipt') { await runCheck(await sampleReceipt()); return; }

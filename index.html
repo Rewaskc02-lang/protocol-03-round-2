@@ -6,16 +6,17 @@
 <meta name="description" content="Screen suspicious messages, links, and payment screenshots locally.">
 <title>ScamLens · Check before you act</title>
 <link rel="stylesheet" href="style.css">
+<script type="module" src="optic.mjs"></script>
 <script type="module" src="app.mjs"></script>
 </head>
 <body>
-<header><div class="bar"><a href="./" class="brand"><span aria-hidden="true">◈</span> ScamLens</a><span id="local">On-device screening</span><button id="language" type="button" lang="ta">தமிழ்</button></div></header>
+<header><div class="bar"><a href="./" class="brand"><i class="mark" aria-hidden="true"></i> ScamLens</a><nav><a id="nav-scan" href="#workspace">Scanner</a><a id="nav-history" href="#history-title">History</a></nav><span id="local">On-device screening</span><button id="language" type="button" lang="ta">தமிழ்</button></div></header>
 <main>
-<section class="intro">
-  <h1 id="headline">Check before you act.</h1>
+<section class="intro"><canvas id="optic" aria-hidden="true"></canvas><div class="intro-copy">
+  <h1 id="headline">Look closer.</h1>
   <p id="intro">Take a second look at an unexpected message, a link, or a payment screenshot.</p>
-</section>
-<div class="grid">
+</div></section>
+<div class="grid" id="workspace">
   <section class="panel scan">
     <div class="modes" role="group" aria-label="Scan type">
       <button type="button" data-mode="message" aria-pressed="true">Message</button>
@@ -26,6 +27,7 @@
       <label id="input-label" for="input">Paste a message</label>
       <textarea id="input" rows="6" maxlength="4000" required spellcheck="false" dir="auto"></textarea>
       <input id="image" hidden type="file" accept="image/png,image/jpeg,image/webp">
+      <img id="preview" hidden alt="" />
       <div class="actions">
         <button id="run" class="primary">Check risk</button>
         <button id="example" type="button">Try a sample</button>
@@ -35,7 +37,7 @@
   </section>
   <section class="panel finding" aria-live="polite" aria-atomic="true">
     <h2 id="finding">Risk assessment</h2>
-    <div id="result"><p>Run a check to see the warning signs and what to do next.</p></div>
+    <div class="meter" aria-hidden="true"></div><div id="result"><p>Run a check to see the warning signs and what to do next.</p></div>
     <small id="limits">For awareness. Check payment in your own bank or UPI app before handing anything over.</small>
   </section>
 </div>
