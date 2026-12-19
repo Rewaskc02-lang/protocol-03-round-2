@@ -64,11 +64,6 @@ function report(score, reasons) {
 
 export function analyzeMessage(raw) {
   const text = raw.trim().slice(0, 4000);
-  if (/[ऀ-ॿ]/u.test(text)) {
-    const request = /(?:ओटीपी|OTP|पासवर्ड|पिन).{0,32}(?:भेजें|भेजो|बताएं|बताओ|साझा करें|शेयर करें)/iu.test(text)
-      && !/(?:मत|नहीं|न करें|ना करें|न भेजें)/u.test(text);
-    return report(request ? .90 : null, [request ? 'Asks you to disclose a private code or password' : 'Hindi screening checks specific requests; other wording needs review']);
-  }
   const reasons = [];
   if (/\b(otp|pin|password)\b|கடவுச்சொல்|ரகசிய எண்/i.test(text) &&
       !/do not share|பகிர வேண்டாம்/i.test(text)) reasons.push('Mentions a credential or verification code');
@@ -85,6 +80,12 @@ export function analyzeMessage(raw) {
     } catch {
       // Unparseable text remains subject to the message classifier.
     }
+  }
+  if (/[ऀ-ॿ]/u.test(text)) {
+    const request = text.split(/[.!?।;\n]+/).some(clause =>
+      /(?:ओटीपी|OTP|पासवर्ड|पिन).{0,32}(?:भेजें|भेजिए|भेजो|बताएं|बताएँ|बताओ|साझा करें|शेयर करें)/iu.test(clause)
+      && !/(?:मत|नहीं|न करें|ना करें|न भेजें|न बताएं|न बताएँ)/u.test(clause));
+    return report(request ? .90 : null, [request ? 'Asks you to disclose a private code or password' : 'Hindi screening checks specific requests; other wording needs review']);
   }
   const tamil = /[஀-௿]/u.test(text);
   const english = /[a-z]{2}/i.test(text);

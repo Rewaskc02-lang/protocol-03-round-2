@@ -33,4 +33,8 @@ assert.equal(analyzeReceipt('Payment successful\nNever scan a QR code to receive
 assert.equal(analyzeReceipt('Payment status: Processing\nINR 100.00', 95).level, 'high');
 assert.equal(analyzeReceipt('भुगतान लंबित\nराशि 450', 95).level, 'high');
 
+assert.equal(analyzeMessage('चेतावनी: अपना ओटीपी किसी को न बताएँ।').level, 'uncertain');
+assert.equal(analyzeMessage('आपका खाता अभी बंद नहीं हुआ। अपना ओटीपी अभी भेजिए।').level, 'high');
+assert.equal(analyzeMessage('यह देखिए https://known.example@other.example/').level, 'high');
+
 console.log('Passed regression checks across messages, links and screenshots.');
