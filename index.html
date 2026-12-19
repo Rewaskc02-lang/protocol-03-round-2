@@ -10,7 +10,7 @@
 <script type="module" src="app.mjs"></script>
 </head>
 <body>
-<header><div class="bar"><a href="./" class="brand"><i class="mark" aria-hidden="true"></i> ScamLens</a><nav><a id="nav-scan" href="#workspace">Scanner</a><a id="nav-history" href="#history-title">History</a></nav><span id="local">On-device screening</span><button id="language" type="button" lang="ta">தமிழ்</button></div></header>
+<header><div class="bar"><a href="./" class="brand"><i class="mark" aria-hidden="true"></i> ScamLens</a><button id="menu" aria-controls="menu-links" aria-expanded="false" aria-label="Menu">☰</button><nav id="menu-links" hidden><a id="nav-scan" href="#workspace">Scanner</a><a id="nav-history" href="#history-title">History</a></nav><a class="direct-history" href="#history-title">History</a><span id="local">On-device screening</span><select id="language" aria-label="Language"><option value="en">English</option><option value="ta">தமிழ்</option><option value="hi">हिन्दी</option></select></div></header>
 <main>
 <section class="intro"><canvas id="optic" aria-hidden="true"></canvas><div class="intro-copy">
   <h1 id="headline">Look closer.</h1>
@@ -27,7 +27,7 @@
       <label id="input-label" for="input">Paste a message</label>
       <textarea id="input" rows="6" maxlength="4000" required spellcheck="false" dir="auto"></textarea>
       <input id="image" hidden type="file" accept="image/png,image/jpeg,image/webp">
-      <img id="preview" hidden alt="" />
+      <p id="file-tip" hidden></p><img id="preview" hidden alt="" />
       <div class="actions">
         <button id="run" class="primary">Check risk</button>
         <button id="example" type="button">Try a sample</button>

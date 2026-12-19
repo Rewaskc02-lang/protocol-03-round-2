@@ -1,3 +1,5 @@
+import {hi, reasonsHi} from './hindi.mjs';
+import {parseLink} from './features.mjs';
 import {analyzeMessage, analyzeUrl, analyzeReceipt} from './analysis.mjs';
 
 const el = id => document.getElementById(id);
@@ -17,6 +19,22 @@ function previewReceipt(file) {
   if (file) img.src = previewUrl; else img.removeAttribute('src');
 }
 let workerPromise;
+let pastedFile;
+const tr = (en, ta, hindi) => ({en, ta, hi:hindi})[lang];
+function navigation() {
+  document.body.classList.toggle('history-only', location.hash === '#history-title');
+  el('menu-links').hidden = true;
+  el('menu').setAttribute('aria-expanded','false');
+}
+window.addEventListener('hashchange', navigation);
+el('menu').onclick = () => {
+  el('menu-links').hidden = !el('menu-links').hidden;
+  el('menu').setAttribute('aria-expanded', String(!el('menu-links').hidden));
+};
+
+document.addEventListener('keydown', e => { if(e.key === 'Escape') navigation(); });
+navigation();
+
 let history = [];
 try {
   const saved = JSON.parse(localStorage.getItem('scamlens-history-v1') ?? '[]');
@@ -26,6 +44,7 @@ try {
 }
 
 const labels = {
+  hi,
   en: {
     local:'On-device screening', headline:'Look closer.', intro:'Screen a message, link or payment screenshot for signs of a scam.',
     finding:'Risk assessment', placeholder:'Run a check to see the warning signs and what to do next.',
@@ -54,6 +73,7 @@ const labels = {
   },
 };
 const tamilReasons = {
+  'Hindi screening checks specific requests; other wording needs review':'இந்தி உரையில் குறிப்பிட்ட கோரிக்கைகள் மட்டும் சோதிக்கப்படுகின்றன.',
   'Asks you to disclose a private code or password':'ரகசியக் குறியீடு அல்லது கடவுச்சொல்லைப் பகிருமாறு கேட்கிறது.',
   'Asks for money before releasing a benefit':'பலனை வழங்கும் முன் பணம் கேட்கிறது.',
   'Wording resembles unsolicited messages in the training examples':'பயிற்சி எடுத்துக்காட்டுகளில் உள்ள தேவையற்ற செய்திகளைப் போன்ற சொற்கள் உள்ளன.',
@@ -89,15 +109,26 @@ function renderResult() {
   badge.className = 'badge';
   badge.dataset.level = latest.level;
   badge.textContent = labels[lang].risks[latest.level];
+  if (latest.host) {
+    badge.textContent += tr(' structural risk',' · முகவரி அபாயம்',' · पते का जोखिम');
+    box.append(Object.assign(document.createElement('strong'), {className:'host',textContent:latest.host}));
+  }
   const list = document.createElement('ul');
   for (const reason of latest.reasons) {
     const item = document.createElement('li');
-    item.textContent = lang === 'ta' ? tamilReasons[reason] ?? reason : reason;
+    item.textContent = lang === 'ta' ? tamilReasons[reason] ?? reason : lang === 'hi' ? reasonsHi[reason] ?? reason : reason;
     list.append(item);
   }
   const next = document.createElement('p');
   next.textContent = labels[lang].next;
   box.append(badge, list, next);
+  if (latest.extracted !== undefined) {
+    const detail = document.createElement('details');
+    detail.open = true;
+    detail.append(Object.assign(document.createElement('summary'),{textContent:tr('Text read from image','படத்தில் படித்த உரை','चित्र से पढ़ा गया पाठ')}),
+      Object.assign(document.createElement('pre'),{textContent:latest.extracted || '—'}));
+    box.append(detail);
+  }
 }
 
 function renderHistory() {
@@ -128,8 +159,16 @@ function renderLabels() {
   el('run').textContent = lang === 'en' ? {message:'Scan message',url:'Inspect link',receipt:'Read screenshot'}[mode] : copy.run;
   input.placeholder = mode === 'url' ? 'https://example.org/…' : lang === 'en' ? 'Paste the SMS or chat message here…' : 'SMS அல்லது உரையாடல் செய்தியை இங்கே ஒட்டவும்…';
   el('limits').textContent = mode === 'receipt' ? copy.limits : lang === 'en' ? 'A scan can miss a scam. Verify sensitive requests through a contact you already trust.' : 'சோதனையில் மோசடி தவறவிடப்படலாம். முக்கியக் கோரிக்கைகளை நம்பகமான தொடர்பு மூலம் சரிபார்க்கவும்.';
-  el('language').textContent = lang === 'en' ? 'தமிழ்' : 'English';
-  el('language').lang = lang === 'en' ? 'ta' : 'en';
+  el('language').value = lang;
+  if (lang === 'hi') {
+    el('nav-scan').textContent = 'स्कैनर';
+    el('nav-history').textContent = 'इतिहास';
+    if(mode !== 'url') input.placeholder = 'यहाँ संदेश पेस्ट करें…';
+    if(mode !== 'receipt') el('limits').textContent = copy.next;
+  }
+  document.querySelector('.direct-history').textContent = el('nav-history').textContent;
+  el('file-tip').hidden = mode !== 'receipt';
+  el('file-tip').textContent = tr('Choose, paste or drop an image (PNG, JPEG, WebP · up to 8 MB).','படத்தைத் தேர்ந்தெடுக்கவும், ஒட்டவும் அல்லது இழுத்து விடவும் (8 MB வரை).','चित्र चुनें, पेस्ट करें या खींचकर यहाँ छोड़ें (8 MB तक)।');
   for (const button of modes) button.textContent = copy.modes[button.dataset.mode];
   renderHistory();
   renderResult();
@@ -137,6 +176,7 @@ function renderLabels() {
 
 function setMode(next) {
   mode = next;
+  pastedFile = null;
   previewReceipt(null);
   const receipt = mode === 'receipt';
   input.value = '';
@@ -155,22 +195,30 @@ function setMode(next) {
 async function recognizeReceipt(file) {
   if (!workerPromise) {
     workerPromise = import('https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.esm.min.js')
-      .then(({default: engine}) => engine.createWorker(['eng', 'tam']))
+      .then(({default: engine}) => engine.createWorker(['eng', 'tam', 'hin']))
       .catch(error => { workerPromise = null; throw error; });
   }
   const worker = await workerPromise;
   const {data} = await worker.recognize(file);
-  return analyzeReceipt(data.text, data.confidence);
+  const text = data.text.trim();
+  const payment = /payment|trans(?:fer|action)|paid|upi|amount|receipt|inr|₹|பணம்|ரசீது|भुगतान|राशि/i.test(text);
+  const result = payment || data.confidence < 45 || text.length < 14
+    ? analyzeReceipt(text, data.confidence) : analyzeMessage(text);
+  return {...result, extracted:text.slice(0,4000)};
 }
 
 async function runCheck(file) {
   const copy = labels[lang];
+  if (mode === 'message') {
+    const value = input.value.trim();
+    try { parseLink(value); setMode('url'); input.value = value; } catch { /* Message input */ }
+  }
   const currentMode = mode;
   el('status').textContent = '';
-  for (const control of [...modes, el('run'), el('example'), el('language')]) control.disabled = true;
+  for (const control of [...modes, image, input, el('run'), el('example'), el('language')]) control.disabled = true;
   try {
     if (currentMode === 'receipt') {
-      const chosen = file ?? image.files[0];
+      const chosen = file ?? pastedFile ?? image.files[0];
       if (!chosen || !/^image\/(png|jpeg|webp)$/.test(chosen.type) || chosen.size > 8 * 1024 * 1024) {
         el('status').textContent = copy.fileError;
         return;
@@ -191,7 +239,7 @@ async function runCheck(file) {
     renderResult();
     el('status').textContent = currentMode === 'receipt' ? copy.ocrError : copy.invalid;
   } finally {
-    for (const control of [...modes, el('run'), el('example'), el('language')]) control.disabled = false;
+    for (const control of [...modes, image, input, el('run'), el('example'), el('language')]) control.disabled = false;
   }
 }
 
@@ -213,12 +261,29 @@ function sampleReceipt() {
 }
 
 for (const button of modes) button.addEventListener('click', () => setMode(button.dataset.mode));
-el('language').addEventListener('click', () => { lang = lang === 'en' ? 'ta' : 'en'; renderLabels(); });
+el('language').addEventListener('change', () => { lang = el('language').value; renderLabels(); });
+function acceptImage(file) {
+  if (!file || el('run').disabled) return;
+  setMode('receipt');
+  pastedFile = file;
+  image.required = false;
+  void runCheck(file);
+}
+document.addEventListener('paste', e => {
+  if (document.body.classList.contains('history-only')) return;
+  const file = [...(e.clipboardData?.items ?? [])].find(item => item.kind === 'file')?.getAsFile();
+  if (file) { e.preventDefault(); acceptImage(file); }
+});
+form.addEventListener('dragover', e => e.preventDefault());
+form.addEventListener('drop', e => {
+  e.preventDefault();
+  acceptImage(e.dataTransfer.files[0]);
+});
 el('clear').addEventListener('click', () => { history = []; persist(); });
 for (const control of [input, image]) control.addEventListener('input', () => {
   latest = null;
   el('status').textContent = '';
-  if (control === image) previewReceipt(null);
+  if (control === image) { pastedFile = null; previewReceipt(null); }
   renderResult();
 });
 form.addEventListener('submit', event => { event.preventDefault(); void runCheck(); });
@@ -226,7 +291,7 @@ el('example').addEventListener('click', async () => {
   if (mode === 'receipt') { await runCheck(await sampleReceipt()); return; }
   input.value = mode === 'url' ? 'http://parcel.example/claim/refund'
     : lang === 'ta' ? 'அவசரம்! உங்கள் வங்கி கணக்கு முடக்கப்படும். உங்கள் OTP எண்ணை உடனே அனுப்புங்கள்.'
-      : 'Urgent: Your bank account will be blocked. Send your OTP immediately to verify your account.';
+      : lang === 'hi' ? 'खाता खोलने के लिए अपना ओटीपी तुरंत भेजें।' : 'Urgent: Your bank account will be blocked. Send your OTP immediately to verify your account.';
   await runCheck();
 });
 renderLabels();

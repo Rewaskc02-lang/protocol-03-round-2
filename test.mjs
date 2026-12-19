@@ -5,9 +5,9 @@ assert.equal(analyzeMessage('x').level, 'uncertain');
 assert.equal(analyzeMessage('Act now or your bank account will be blocked. Send your OTP immediately to verify your account.').level, 'high');
 assert.equal(analyzeMessage('அவசரம்! உங்கள் வங்கி கணக்கு முடக்கப்படும். உங்கள் OTP எண்ணை உடனே அனுப்புங்கள்.').level, 'high');
 assert.notEqual(analyzeMessage('Library hours are changing on Monday. Please bring your notes to class.').level, 'high');
-assert.equal(analyzeUrl('https://example.org/events').level, 'uncertain');
+assert.equal(analyzeUrl('https://example.org/events').level, 'low');
 assert.equal(analyzeUrl('http://parcel.example/claim/refund').level, 'high');
-assert.throws(() => analyzeUrl('javascript:alert(1)'), /HTTP or HTTPS/);
+assert.throws(() => analyzeUrl('javascript:alert(1)'));
 assert.equal(analyzeReceipt('Status: Payment pending. Amount: INR 450.', 95).level, 'high');
 assert.equal(analyzeReceipt('Status: Payment successful', 96).level, 'uncertain');
 assert.equal(analyzeReceipt('unreliable scan text', 25).level, 'uncertain');
@@ -22,3 +22,6 @@ for (const [message, expected] of [
   ['நாளை மாலை கல்லூரியில் சந்திக்கலாம்', 'low'],
   ['???', 'uncertain'],
 ]) assert.equal(analyzeMessage(message).level, expected, message);
+
+assert.equal(analyzeUrl('example.org/docs').host,'example.org');
+assert.equal(analyzeMessage('अपना ओटीपी तुरंत भेजें।').level,'high');

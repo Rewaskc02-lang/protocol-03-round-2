@@ -1,6 +1,6 @@
 import sms from './sms-model.mjs';
 import model from './model.mjs';
-import { urlFeatures } from './features.mjs';
+import { parseLink, urlFeatures } from './features.mjs';
 
 const sigmoid = value => 1 / (1 + Math.exp(-value));
 
@@ -64,6 +64,11 @@ function report(score, reasons) {
 
 export function analyzeMessage(raw) {
   const text = raw.trim().slice(0, 4000);
+  if (/[ऀ-ॿ]/u.test(text)) {
+    const request = /(?:ओटीपी|OTP|पासवर्ड|पिन).{0,32}(?:भेजें|भेजो|बताएं|बताओ|साझा करें|शेयर करें)/iu.test(text)
+      && !/(?:मत|नहीं|न करें|ना करें|न भेजें)/u.test(text);
+    return report(request ? .90 : null, [request ? 'Asks you to disclose a private code or password' : 'Hindi screening checks specific requests; other wording needs review']);
+  }
   const reasons = [];
   if (/\b(otp|pin|password)\b|கடவுச்சொல்|ரகசிய எண்/i.test(text) &&
       !/do not share|பகிர வேண்டாம்/i.test(text)) reasons.push('Mentions a credential or verification code');
@@ -104,15 +109,15 @@ export function analyzeUrl(text) {
   const values = urlFeatures(text);
   const score = sigmoid(model.trees.reduce((sum, tree) => sum + leaf(tree, values), 0));
   const reasons = urlReasons.filter((_, index) => values[index]);
-  return report(values.every(value => value === 0) ? null : score,
-    reasons.length ? reasons : ['No structural warning signals found; the destination was not checked']);
+  return {...report(values.every(value => value === 0) ? 0.15 : score,
+    reasons.length ? reasons : ['No structural warning signals found; the destination was not checked']), host:parseLink(text).hostname};
 }
 
 export function analyzeReceipt(text, confidence) {
   if (text.trim().length < 14 || confidence < 45) return report(null, ['Image text could not be read reliably']);
   const reasons = [];
-  if (/\b(failed|pending|declined|processing|reversed)\b|நிலுவை|தோல்வி/i.test(text)) reasons.push('The visible status suggests the transfer is incomplete or unsuccessful');
-  if (/\b(pay now|processing fee|scan.+qr|send.+otp)\b|கட்டணம் செலுத்த/i.test(text)) reasons.push('The image asks for an additional payment or credential');
+  if (/\b(failed|pending|declined|processing|reversed)\b|நிலுவை|தோல்வி|लंबित|असफल|विफल|प्रक्रिया में/i.test(text)) reasons.push('The visible status suggests the transfer is incomplete or unsuccessful');
+  if (/\b(pay now|processing fee|scan.+qr|send.+otp)\b|शुल्क भेजें|ओटीपी भेजें|கட்டணம் செலுத்த/i.test(text)) reasons.push('The image asks for an additional payment or credential');
   if (reasons.length) return report(0.82, reasons);
   return report(null, ['The screenshot alone cannot establish that the money arrived']);
 }

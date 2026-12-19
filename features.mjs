@@ -1,5 +1,14 @@
+export function parseLink(raw) {
+  const value = raw.trim();
+  if (/\s/.test(value)) throw new Error('Expected a single link');
+  const url = new URL(/^https?:\/\//i.test(value) ? value : 'https://' + value);
+  if (!/^https?:\/\//i.test(value) && !/^[^/:?#]+\.[^/:?#]+(?:[/:?#]|$)/.test(value)) throw new Error('Missing hostname');
+  if (!url.hostname.includes('.') && !url.hostname.startsWith('[')) throw new Error('Missing public hostname');
+  return url;
+}
+
 export function urlFeatures(raw) {
-  const url = new URL(raw.trim());
+  const url = parseLink(raw);
   if (!['http:', 'https:'].includes(url.protocol) || !url.hostname) {
     throw new Error('Enter an HTTP or HTTPS link with a hostname.');
   }
