@@ -12,3 +12,13 @@ assert.equal(analyzeReceipt('Status: Payment pending. Amount: INR 450.', 95).lev
 assert.equal(analyzeReceipt('Status: Payment successful', 96).level, 'uncertain');
 assert.equal(analyzeReceipt('unreliable scan text', 25).level, 'uncertain');
 console.log('Passed ten English, Tamil, passive URL, and receipt checks.');
+for (const [message, expected] of [
+  ['Never share your password with anyone, including our staff.', 'low'],
+  ['Will you pick me up at the station after work?', 'low'],
+  ['Please send your verification code to unlock the parcel.', 'high'],
+  ['Send the fee first to get your job offer.', 'high'],
+  ['கடவுச்சொல்லை யாரிடமும் பகிர வேண்டாம்', 'low'],
+  ['உங்கள் கடவுச்சொல்லை உடனே அனுப்புங்கள்', 'high'],
+  ['நாளை மாலை கல்லூரியில் சந்திக்கலாம்', 'low'],
+  ['???', 'uncertain'],
+]) assert.equal(analyzeMessage(message).level, expected, message);

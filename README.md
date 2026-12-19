@@ -1,6 +1,6 @@
 # ScamLens · Protocol-03 Round 2
 
-An English and Tamil awareness tool for checking unexpected messages, links, and payment screenshots. Built from scratch for the anonymously assigned brief CV-P03-044. All development examples are synthetic.
+An English and Tamil awareness tool for checking unexpected messages, links, and payment screenshots. Built from scratch for the anonymously assigned brief CV-P03-044. Interactive examples are synthetic. The English text classifier also uses public research data.
 
 ## Try the app
 
@@ -15,7 +15,13 @@ To run locally, use `python3 -m http.server 8080` in this directory and open `ht
 - Receipt OCR checks visible status and language. It cannot authenticate a receipt or confirm settlement. Pending or failed status prompts the user to verify independently.
 - Only the scan type, risk label, and timestamp go to browser history. The tool does not save messages, destination URLs, screenshots, or OCR contents.
 
-The models demonstrate the workflow with synthetic training examples. No real-world accuracy claim is made. A low label is never a guarantee. The two model files are `train.py` (reproduction) and `model.mjs` (browser inference parameters).
+## Message screening evaluation
+
+English screening uses a calibrated linear SVM trained on 4,068 template-deduplicated messages from the [UCI SMS Spam Collection](https://doi.org/10.24432/C5CC84), Almeida and Hidalgo (2011), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Training produces derived UTF character features and numeric weights. The raw corpus is not distributed. Context rules flag direct requests for private codes and advance-fee requests. Tamil screening retains a separate model trained on synthetic examples.
+
+On a fixed, stratified holdout of 1,017 messages, the original UI marked 0 of 117 spam messages high risk and 148 of 900 ordinary messages low risk. The revised UI marked 106 spam messages high, 3 medium, 2 uncertain and 6 low. For ordinary messages it returned 894 low, 4 medium, 2 uncertain and 0 high. The corpus measures older English SMS spam; it does not measure modern scams, Tamil accuracy, URL reputation, or payment authenticity. A low label is never a guarantee.
+
+To reproduce, download the dataset ZIP from UCI, run `python train_sms.py sms.zip /tmp/sms-holdout.json` and then `node evaluate.mjs /tmp/sms-holdout.json`. The English model exports to `sms-model.mjs`.
 
 ## Reproduce the models and checks
 

@@ -1,7 +1,30 @@
+import sms from './sms-model.mjs';
 import model from './model.mjs';
 import { urlFeatures } from './features.mjs';
 
 const sigmoid = value => 1 / (1 + Math.exp(-value));
+
+const smsTerms = new Map(sms.terms.map((term, index) => [term, index]));
+
+function englishSpamRisk(text) {
+  const chars = [...text.toLowerCase().replace(/\s+/g, ' ')];
+  const counts = new Map();
+  for (let i = 0; i < chars.length; i++) {
+    for (let n = 2; n <= 4 && i + n <= chars.length; n++) {
+      const index = smsTerms.get(chars.slice(i, i + n).join(''));
+      if (index !== undefined) counts.set(index, 1 + (counts.get(index) ?? 0));
+    }
+  }
+  if (counts.size < 5) return null;
+  let dot = 0, norm = 0;
+  for (const [i, count] of counts) {
+    const value = (1 + Math.log(count)) * sms.idf[i];
+    dot += sms.w[i] * value;
+    norm += value * value;
+  }
+  const margin = dot / Math.sqrt(norm) + sms.bias;
+  return sigmoid(-(sms.a * margin + sms.b));
+}
 
 function textRisk(text) {
   const chars = [...text.trim().toLowerCase().replace(/\s+/g, ' ')];
@@ -58,7 +81,17 @@ export function analyzeMessage(raw) {
       // Unparseable text remains subject to the message classifier.
     }
   }
-  const score = textRisk(text);
+  const tamil = /[஀-௿]/u.test(text);
+  const english = /[a-z]{2}/i.test(text);
+  let score = tamil ? textRisk(text) : english ? englishSpamRisk(text) : null;
+  const requestsSecret = text.split(/[.!?;\n]+/).some(sentence =>
+    /(?:send|share|tell|read|forward|reply with|provide).{0,40}(?:otp|pin code|password|one.time (?:code|password)|verification code)/i.test(sentence)
+    && !/(?:never|do not|don't|don’t|must not|won't|will not).{0,30}(?:send|share|tell|read|forward|reply|provide|ask)/i.test(sentence));
+  const advanceFee = /(?:pay|send|transfer).{0,40}(?:fee|deposit|gift card).{0,55}(?:prize|refund|job|winnings)/i.test(text);
+  if (requestsSecret || advanceFee) score = 0.94;
+  if (requestsSecret) reasons.push('Asks you to disclose a private code or password');
+  if (advanceFee) reasons.push('Asks for money before releasing a benefit');
+  if (score !== null && score > .70 && !reasons.length) reasons.push('Wording resembles unsolicited messages in the training examples');
   if (!reasons.length) reasons.push(score === null ? 'Too little recognizable text to assess' : 'Few recognizable warning phrases');
   return report(score, reasons);
 }
