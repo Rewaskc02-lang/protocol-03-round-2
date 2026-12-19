@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Screen suspicious messages, links, and payment screenshots locally.">
+<title>ScamLens · Check before you act</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.mjs"></script>
+</head>
+<body>
+<header><div class="bar"><a href="./" class="brand"><span aria-hidden="true">◈</span> ScamLens</a><span id="local">On-device screening</span><button id="language" type="button" lang="ta">தமிழ்</button></div></header>
+<main>
+<section class="intro">
+  <h1 id="headline">Check before you act.</h1>
+  <p id="intro">Take a second look at an unexpected message, a link, or a payment screenshot.</p>
+</section>
+<div class="grid">
+  <section class="panel scan">
+    <div class="modes" role="group" aria-label="Scan type">
+      <button type="button" data-mode="message" aria-pressed="true">Message</button>
+      <button type="button" data-mode="url" aria-pressed="false">Link</button>
+      <button type="button" data-mode="receipt" aria-pressed="false">Screenshot</button>
+    </div>
+    <form id="scanner">
+      <label id="input-label" for="input">Paste a message</label>
+      <textarea id="input" rows="6" maxlength="4000" required spellcheck="false" dir="auto"></textarea>
+      <input id="image" hidden type="file" accept="image/png,image/jpeg,image/webp">
+      <div class="actions">
+        <button id="run" class="primary">Check risk</button>
+        <button id="example" type="button">Try a sample</button>
+      </div>
+      <p id="status" role="status"></p>
+    </form>
+  </section>
+  <section class="panel finding" aria-live="polite" aria-atomic="true">
+    <h2 id="finding">Risk assessment</h2>
+    <div id="result"><p>Run a check to see the warning signs and what to do next.</p></div>
+    <small id="limits">For awareness. Check payment in your own bank or UPI app before handing anything over.</small>
+  </section>
+</div>
+<section class="panel history">
+  <div class="history-head"><h2 id="history-title">Recent checks</h2><button id="clear" type="button">Clear history</button></div>
+  <p id="privacy">History saves only the type, risk level and time on this device.</p>
+  <ul id="history"></ul>
+</section>
+</main>
+</body>
+</html>
