@@ -11,7 +11,6 @@ assert.throws(() => analyzeUrl('javascript:alert(1)'));
 assert.equal(analyzeReceipt('Status: Payment pending. Amount: INR 450.', 95).level, 'high');
 assert.equal(analyzeReceipt('Status: Payment successful', 96).level, 'uncertain');
 assert.equal(analyzeReceipt('unreliable scan text', 25).level, 'uncertain');
-console.log('Passed ten English, Tamil, passive URL, and receipt checks.');
 for (const [message, expected] of [
   ['Never share your password with anyone, including our staff.', 'low'],
   ['Will you pick me up at the station after work?', 'low'],
@@ -25,3 +24,13 @@ for (const [message, expected] of [
 
 assert.equal(analyzeUrl('example.org/docs').host,'example.org');
 assert.equal(analyzeMessage('अपना ओटीपी तुरंत भेजें।').level,'high');
+
+assert.equal(analyzeUrl('https://known.example@other.example/').level, 'high');
+assert.equal(analyzeUrl('https://example.org/go?next=https%3A%2F%2Fother.example').level, 'medium');
+assert.equal(analyzeUrl('https://example.org/go?next=https%3A%2F%2Fexample.org%2Fhelp').level, 'low');
+assert.equal(analyzeReceipt('Payment successful\nIf payment is pending, contact support.', 95).level, 'uncertain');
+assert.equal(analyzeReceipt('Payment successful\nNever scan a QR code to receive money.', 95).level, 'uncertain');
+assert.equal(analyzeReceipt('Payment status: Processing\nINR 100.00', 95).level, 'high');
+assert.equal(analyzeReceipt('भुगतान लंबित\nराशि 450', 95).level, 'high');
+
+console.log('Passed regression checks across messages, links and screenshots.');

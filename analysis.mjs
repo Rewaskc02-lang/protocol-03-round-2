@@ -106,18 +106,32 @@ export function analyzeMessage(raw) {
 }
 
 export function analyzeUrl(text) {
+  const address = parseLink(text);
   const values = urlFeatures(text);
   const score = sigmoid(model.trees.reduce((sum, tree) => sum + leaf(tree, values), 0));
   const reasons = urlReasons.filter((_, index) => values[index]);
-  return {...report(values.every(value => value === 0) ? 0.15 : score,
-    reasons.length ? reasons : ['No structural warning signals found; the destination was not checked']), host:parseLink(text).hostname};
+  const forwardsElsewhere = [...address.searchParams.values()].some(value => {
+    if (!/^(?:https?:)?\/\//i.test(value)) return false;
+    try { return new URL(value, address).hostname !== address.hostname; }
+    catch { return false; }
+  });
+  if (forwardsElsewhere) reasons.push('A link parameter points to a different website');
+  const levelScore = values[1] ? .85 : forwardsElsewhere ? Math.max(.60, score) : reasons.length ? score : .15;
+  return {...report(levelScore, reasons.length ? reasons : ['No structural warning signals found; the destination was not checked']), host:address.hostname};
 }
 
 export function analyzeReceipt(text, confidence) {
   if (text.trim().length < 14 || confidence < 45) return report(null, ['Image text could not be read reliably']);
   const reasons = [];
-  if (/\b(failed|pending|declined|processing|reversed)\b|நிலுவை|தோல்வி|लंबित|असफल|विफल|प्रक्रिया में/i.test(text)) reasons.push('The visible status suggests the transfer is incomplete or unsuccessful');
-  if (/\b(pay now|processing fee|scan.+qr|send.+otp)\b|शुल्क भेजें|ओटीपी भेजें|கட்டணம் செலுத்த/i.test(text)) reasons.push('The image asks for an additional payment or credential');
+  const lines = text.split(/[\r\n]+/).map(line => line.trim()).filter(Boolean);
+  const explicitStatus = /^(?:(?:payment|transfer|transaction)\s+)?(?:failed|pending|declined|processing|reversed)(?:[.!]?$|[.,;:]|\s+(?:at|on|because|since)\b)/i;
+  if (lines.some(line => explicitStatus.test(line.replace(/^(?:(?:payment|transfer|transaction)\s+)?status\s*[:–-]?\s*/i, '')) || /^(?:(?:பணம்|பரிவர்த்தனை|भुगतान|लेनदेन)\s+)?(?:நிலுவை|தோல்வி|लंबित|असफल|विफल|प्रक्रिया में)(?=\s|[।.:]|$)/u.test(line))) {
+    reasons.push('The visible status suggests the transfer is incomplete or unsuccessful');
+  }
+  const asksForMore = lines.some(line =>
+    /\b(pay now|(?:pay|send)\b.{0,24}\bprocessing fee|scan\b.{0,30}\bqr|send\b.{0,30}\botp)\b|शुल्क भेजें|ओटीपी भेजें|கட்டணம் செலுத்த/i.test(line)
+    && !/\b(?:never|do not|don['’]t)\b|வேண்டாம்|न करें|मत/i.test(line));
+  if (asksForMore) reasons.push('The image asks for an additional payment or credential');
   if (reasons.length) return report(0.82, reasons);
   return report(null, ['The screenshot alone cannot establish that the money arrived']);
 }

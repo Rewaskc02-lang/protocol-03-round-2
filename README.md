@@ -11,8 +11,8 @@ To run locally, use `python3 -m http.server 8080` in this directory and open `ht
 ## Implementation
 
 - Messages use character TF-IDF with a sigmoid-calibrated linear SVM. Short messages and text with weak vocabulary coverage receive an uncertain result.
-- URLs are parsed as text and screened with an XGBoost model trained on simulated structural patterns. The app never visits URLs supplied for a scan or queries their reputation.
-- Receipt OCR checks visible status and language. It cannot authenticate a receipt or confirm settlement. Pending or failed status prompts the user to verify independently.
+- URLs are parsed as text and screened with an XGBoost model trained on simulated structural patterns. It highlights addresses with embedded credentials or parameters pointing to another site. The app never visits URLs supplied for a scan or queries their reputation.
+- Receipt OCR checks visible status and language. It cannot authenticate a receipt or confirm settlement. Explicit pending or failed status prompts the user to check their transaction history. Conditional help text about pending payments does not count as a status.
 - Only the scan type, risk label, and timestamp go to browser history. The tool does not save messages, destination URLs, screenshots, or OCR contents.
 
 ## Message screening evaluation

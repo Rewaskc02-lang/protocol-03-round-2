@@ -85,6 +85,7 @@ const tamilReasons = {
   'Few recognizable warning phrases':'சில எச்சரிக்கைச் சொற்கள் மட்டுமே கண்டறியப்பட்டன.',
   'Uses unencrypted HTTP':'மறையாக்கமற்ற HTTP பயன்படுத்தப்படுகிறது.',
   'Includes credentials in the URL':'இணைப்பிலேயே உள்நுழைவுத் தகவல் உள்ளது.',
+  'A link parameter points to a different website':'இணைப்பில் வேறொரு தளத்தின் முகவரி உள்ளது.',
   'Uses a numeric address':'எண் முகவரி பயன்படுத்தப்படுகிறது.',
   'Uses an encoded hostname':'குறியாக்கப்பட்ட தளப்பெயர் பயன்படுத்தப்படுகிறது.',
   'Shortener hides the destination':'சுருக்கப்பட்ட இணைப்பு இலக்கை மறைக்கிறது.',
@@ -120,7 +121,11 @@ function renderResult() {
     list.append(item);
   }
   const next = document.createElement('p');
-  next.textContent = labels[lang].next;
+  next.textContent = latest.host
+    ? tr('Open the service from a bookmark or type its official address yourself.', 'சேவையின் அதிகாரப்பூர்வ முகவரியை நீங்களே தட்டச்சு செய்யுங்கள்.', 'सेवा का आधिकारिक पता खुद टाइप करें।')
+    : latest.extracted !== undefined && latest.reasons.some(reason => /status|money arrived/i.test(reason))
+      ? tr('Check for the matching credit in your own bank or UPI app.', 'உங்கள் வங்கி அல்லது UPI செயலியில் வரவைச் சரிபார்க்கவும்.', 'अपने बैंक या UPI ऐप में रकम आने की पुष्टि करें।')
+      : labels[lang].next;
   box.append(badge, list, next);
   if (latest.extracted !== undefined) {
     const detail = document.createElement('details');
