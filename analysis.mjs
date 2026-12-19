@@ -89,7 +89,11 @@ export function analyzeMessage(raw) {
     && !/(?:never|do not|don't|don’t|must not|won't|will not).{0,30}(?:send|share|tell|read|forward|reply|provide|ask)/i.test(sentence));
   const advanceFee = /(?:pay|send|transfer).{0,40}(?:fee|deposit|gift card).{0,55}(?:prize|refund|job|winnings)/i.test(text);
   if (requestsSecret || advanceFee) score = 0.94;
-  if (requestsSecret) reasons.push('Asks you to disclose a private code or password');
+  if (requestsSecret) {
+    const generic = reasons.indexOf('Mentions a credential or verification code');
+    if (generic >= 0) reasons.splice(generic, 1);
+    reasons.push('Asks you to disclose a private code or password');
+  }
   if (advanceFee) reasons.push('Asks for money before releasing a benefit');
   if (score !== null && score > .70 && !reasons.length) reasons.push('Wording resembles unsolicited messages in the training examples');
   if (!reasons.length) reasons.push(score === null ? 'Too little recognizable text to assess' : 'Few recognizable warning phrases');

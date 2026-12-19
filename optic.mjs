@@ -8,7 +8,7 @@ function draw() {
   const ctx = canvas.getContext('2d');
   ctx.scale(scale, scale);
   ctx.translate(w * .57, h * .52);
-  const radius = Math.min(w * .46, h * .55);
+  const radius = Math.min(w * .31, h * .51);
   ctx.rotate(-.29);
   for (let line = 0; line < 108; line++) {
     const k = line / 107;
