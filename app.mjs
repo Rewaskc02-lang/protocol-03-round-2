@@ -137,7 +137,7 @@ function setMode(next) {
 async function recognizeReceipt(file) {
   if (!workerPromise) {
     workerPromise = import('https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.esm.min.js')
-      .then(({createWorker}) => createWorker(['eng', 'tam']))
+      .then(({default: engine}) => engine.createWorker(['eng', 'tam']))
       .catch(error => { workerPromise = null; throw error; });
   }
   const worker = await workerPromise;
